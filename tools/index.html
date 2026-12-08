@@ -84,10 +84,13 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
 .addrow{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){#dxcard{display:block}#dxcard .pc{margin-top:14px}#dxcard .view{position:sticky;top:calc(6px + env(safe-area-inset-top,0px));z-index:3;background:var(--panel);padding-bottom:6px}#dxcard .stage{max-height:42vh;width:auto;max-width:100%;margin:0 auto}}
 @media (max-width:640px){.plate{grid-template-columns:1fr;width:auto}.pc{position:static}}
+.back{display:inline-block;margin:0 0 10px;font-size:13px;font-weight:600;color:var(--mute);text-decoration:none;opacity:.8}
+.back:hover,.back:focus-visible{opacity:1;color:var(--ink);text-decoration:underline}
 </style>
 </head>
 <body>
 <main>
+<a class="back" href="../">← Back to JJ.Graphics</a>
 <h1>JJ(dot)GRAPHICS</h1>
 <nav class="tabs"><button class="tab" id="tb1" aria-pressed="true">Plates</button><button class="tab" id="tb2" aria-pressed="false">Double exposure</button></nav>
 <div id="tab-plates">
@@ -193,6 +196,22 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   b2.hidden=true;saves.push(b2);b2.style.marginLeft="auto";b.style.marginLeft="0";cap.style.flexWrap="wrap";
   b2.addEventListener("click",function(){
     if(!S.dl||!G[3])return;
+    if(S.dl.many){
+      b2.disabled=true;var items=[],m=0;
+      (function nx(){
+        if(m>=4){
+          b2.textContent="Saving…";
+          S.dl.many(items).then(function(){b2.textContent="Saved all";setTimeout(function(){b2.textContent="Save each";b2.disabled=false},1800)}).catch(function(){b2.textContent="Save each";b2.disabled=false});
+          return;
+        }
+        var q=m++;b2.textContent="Rendering "+INKS[q].n+"…";
+        exportPlateBlob(q,function(bl){
+          if(bl)items.push({filename:"plate-"+INKS[q].n.toLowerCase()+(tint.on?(tint.mode==="alpha"?"-ink":"-tinted"):"")+".png",data:bl});
+          nx();
+        });
+      })();
+      return;
+    }
     b2.disabled=true;var n=0;
     (function next(){
       if(n>=4){b2.textContent="Saved all";setTimeout(function(){b2.textContent="Save each";b2.disabled=false},1800);return}
@@ -435,10 +454,42 @@ function save(i,btn){
 if(window.claude&&claude.use){
   claude.use("downloads").then(function(d){ if(d){S.dl=d;saves.forEach(function(b){b.hidden=false})} }).catch(function(){});
 }else{
-  S.dl={save:function(r){return new Promise(function(res){
+  var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  function anchor(r){
     var a=document.createElement("a");a.href=URL.createObjectURL(r.data);a.download=r.filename;
-    document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);res({status:"saved"});
-  })}};
+    document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  }
+  S.dl={save:function(r){return new Promise(function(res){anchor(r);res({status:"saved"})})}};
+  if(isIOS&&navigator.share&&navigator.canShare){
+    var toFiles=function(items){return items.map(function(r){return new File([r.data],r.filename,{type:"image/png"})})};
+    var askTap=function(files){
+      return new Promise(function(res,rej){
+        var ov=document.createElement("div");
+        ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px";
+        var box=document.createElement("div");
+        box.style.cssText="background:#fff;color:#111;border-radius:14px;padding:20px;max-width:320px;text-align:center;font:600 16px system-ui,sans-serif";
+        var t=document.createElement("p");t.textContent="Ready. Tap to save to Photos.";t.style.margin="0 0 14px";
+        var go=document.createElement("button");go.textContent="Save to Photos";
+        go.style.cssText="display:block;width:100%;padding:14px;margin-bottom:8px;border:0;border-radius:10px;background:#111;color:#fff;font:inherit";
+        var no=document.createElement("button");no.textContent="Cancel";
+        no.style.cssText="display:block;width:100%;padding:12px;border:0;border-radius:10px;background:#eee;color:#111;font:inherit";
+        box.append(t,go,no);ov.append(box);document.body.append(ov);
+        go.addEventListener("click",function(){
+          navigator.share({files:files}).then(function(){ov.remove();res({status:"saved"})}).catch(function(e){ov.remove();rej({code:(e&&e.name==="AbortError")?"declined":"unavailable"})});
+        });
+        no.addEventListener("click",function(){ov.remove();rej({code:"declined"})});
+      });
+    };
+    var many=function(items){
+      var files=toFiles(items);
+      if(!navigator.canShare({files:files})){items.forEach(anchor);return Promise.resolve({status:"saved"})}
+      return navigator.share({files:files}).then(function(){return {status:"saved"}}).catch(function(e){
+        if(e&&e.name==="AbortError")return Promise.reject({code:"declined"});
+        return askTap(files);
+      });
+    };
+    S.dl={save:function(r){return many([r])},many:many};
+  }
   saves.forEach(function(b){b.hidden=false});
 }
 })();
