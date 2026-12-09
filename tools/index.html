@@ -136,7 +136,7 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
 var INKS=[{n:"Cyan",c:"#00aeef",a:15},{n:"Magenta",c:"#ed3093",a:75},{n:"Yellow",c:"#ffd800",a:0},{n:"Black",c:"#000000",a:45}];
 INKS.forEach(function(k){k.d=k.c});
 var MAX=1800, S={w:0,h:0,cov:null,dl:null,raf:0}, dirty=[0,0,0,0];
-var P=INKS.map(function(k){return{mode:"half",shape:"round",cell:12,ang:k.a}});
+var P=INKS.map(function(k){return{mode:"half",shape:"round",cell:12,ang:k.a,gain:0}});
 var $=function(i){return document.getElementById(i)};
 var plates=$("plates"), canv=[], saves=[], ui=[], chipEls=[], cards=[];
 
@@ -158,24 +158,26 @@ INKS.forEach(function(ink,i){
   [["round","Round"],["square","Square"],["line","Line"]].forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];sel.append(op)});
   var cr=rng("cr"+i,3,40), cv=el("output"), r1=el("div","rr"); r1.append(cr,cv);
   var ar=rng("ar"+i,0,89), an=el("input"), r2=el("div","rr"); an.type="number";an.min=0;an.max=89;an.setAttribute("aria-label",ink.n+" angle in degrees"); r2.append(ar,an);
-  hf.append(fld("Dot shape","sh"+i,sel),fld("Dot spacing","cr"+i,r1),fld("Angle","ar"+i,r2));
+  var gr=rng("gn"+i,-60,100), gv=el("output"), r3=el("div","rr"); r3.append(gr,gv);
+  hf.append(fld("Dot shape","sh"+i,sel),fld("Dot spacing","cr"+i,r1),fld("Dot size","gn"+i,r3),fld("Angle","ar"+i,r2));
   var bs=el("div","btns"), rs=el("button","btn ghost","Reset angle"), cp=el("button","btn ghost","Copy style to all");
   bs.append(rs,cp); hf.append(bs); pc.append(seg,hf);
 
   function sync(){
     [bt,bh].forEach(function(x){x.setAttribute("aria-pressed",x.dataset.v===p.mode)});
     hf.style.display=p.mode==="half"?"":"none";
-    sel.value=p.shape; cr.value=p.cell; cv.textContent=p.cell+" px"; ar.value=p.ang; an.value=p.ang;
+    sel.value=p.shape; cr.value=p.cell; cv.textContent=p.cell+" px"; ar.value=p.ang; an.value=p.ang; gr.value=p.gain; gv.textContent=(p.gain>0?"+":"")+p.gain+"%";
   }
   ui.push({sync:sync}); sync();
   [bt,bh].forEach(function(x){x.addEventListener("click",function(){p.mode=x.dataset.v;sync();queue(i)})});
   sel.addEventListener("change",function(){p.shape=sel.value;queue(i)});
+  gr.addEventListener("input",function(){p.gain=+gr.value;sync();queue(i)});
   cr.addEventListener("input",function(){p.cell=+cr.value;sync();queue(i)});
   function setA(v){p.ang=Math.max(0,Math.min(89,Math.round(+v||0)));sync();queue(i)}
   ar.addEventListener("input",function(){setA(ar.value)});
   an.addEventListener("change",function(){setA(an.value)});
   rs.addEventListener("click",function(){setA(ink.a)});
-  cp.addEventListener("click",function(){P.forEach(function(q,j){q.mode=p.mode;q.shape=p.shape;q.cell=p.cell;ui[j].sync()});queue()});
+  cp.addEventListener("click",function(){P.forEach(function(q,j){q.mode=p.mode;q.shape=p.shape;q.cell=p.cell;q.gain=p.gain;ui[j].sync()});queue()});
 
   f.append(view,pc); plates.append(f); cards.push(f);
 });
@@ -289,20 +291,20 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   ts.addEventListener("change",function(){tint.mode=ts.value});
   tb.style.gap="8px";tb.style.borderTop="1px solid var(--line)";tb.style.paddingTop="12px";
   tb.append(tl,ts,th);pc.append(tb);
-  var all=el("div","hf"),sh2=el("select"),cr2=rng("allcr",3,40),cv2=el("output"),rr=el("div","rr");
+  var all=el("div","hf"),sh2=el("select"),cr2=rng("allcr",3,40),cv2=el("output"),rr=el("div","rr"),gn2=rng("allgn",-60,100),gv2=el("output"),r4=el("div","rr");
   all.style.borderBottom="1px solid var(--line)";all.style.paddingBottom="14px";
   sh2.id="allsh";
   [["round","Round"],["square","Square"],["line","Line"]].forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];sh2.append(op)});
-  cr2.value=12;cv2.textContent="12 px";rr.append(cr2,cv2);
-  function applyAll(){cv2.textContent=cr2.value+" px";P.forEach(function(q,j){q.mode="half";q.shape=sh2.value;q.cell=+cr2.value;ui[j].sync()});queue()}
-  sh2.addEventListener("change",applyAll);cr2.addEventListener("input",applyAll);
-  all.append(el("h2",null,"Dots for all plates"),fld("Dot shape","allsh",sh2),fld("Dot spacing","allcr",rr));
+  cr2.value=12;cv2.textContent="12 px";rr.append(cr2,cv2);gn2.value=0;gv2.textContent="0%";r4.append(gn2,gv2);
+  function applyAll(){cv2.textContent=cr2.value+" px";gv2.textContent=(gn2.value>0?"+":"")+gn2.value+"%";P.forEach(function(q,j){q.mode="half";q.shape=sh2.value;q.cell=+cr2.value;q.gain=+gn2.value;ui[j].sync()});queue()}
+  sh2.addEventListener("change",applyAll);cr2.addEventListener("input",applyAll);gn2.addEventListener("input",applyAll);
+  all.append(el("h2",null,"Dots for all plates"),fld("Dot shape","allsh",sh2),fld("Dot spacing","allcr",rr),fld("Dot size","allgn",r4));
   pc.insertBefore(all,pc.firstChild);
   var rb=el("button","btn ghost","Reset all settings");
   rb.style.alignSelf="flex-start";
   rb.addEventListener("click",function(){
-    P.forEach(function(q,j){q.mode="half";q.shape="round";q.cell=12;q.ang=INKS[j].a;ui[j].sync()});
-    sh2.value="round";cr2.value=12;cv2.textContent="12 px";
+    P.forEach(function(q,j){q.mode="half";q.shape="round";q.cell=12;q.gain=0;q.ang=INKS[j].a;ui[j].sync()});
+    sh2.value="round";cr2.value=12;cv2.textContent="12 px";gn2.value=0;gv2.textContent="0%";
     cbs.forEach(function(c,j){c.checked=true;show[j]=1});
     INKS.forEach(function(k,j){setInk(j,k.d)});
     tint.on=false;tint.mode="white";tc.checked=false;ts.value="white";ts.hidden=true;th.hidden=true;
@@ -389,7 +391,7 @@ function plateFill(i,M,sc,px){
   if(p.mode==="tone"){
     for(k=0;k<n;k++){var g=255-Math.round(cov[k]*255);px[k]=(A[k]<<24)|g<<16|g<<8|g}
   }else{
-    var cell=p.cell*sc,a=p.ang*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),sh=p.shape,o=cell/3,sq=Math.sqrt,PI=Math.PI;
+    var cell=p.cell*sc,a=p.ang*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),sh=p.shape,o=cell/3,sq=Math.sqrt,PI=Math.PI,gf=1+(p.gain||0)/100;
     for(var y=0;y<h;y++)for(var x=0;x<w;x++){
       var u=x*ca+y*sa, v=-x*sa+y*ca;
       var cu=(Math.floor(u/cell)+.5)*cell, cw=(Math.floor(v/cell)+.5)*cell;
@@ -398,7 +400,7 @@ function plateFill(i,M,sc,px){
         var xx=X+(s===1?o:s===2?-o:0), yy=Y+(s===3?o:s===4?-o:0);
         xx=xx<0?0:xx>=w?w-1:xx|0; yy=yy<0?0:yy>=h?h-1:yy|0; t+=cov[yy*w+xx];
       }
-      t/=5; var du=u-cu, dv=v-cw, e;
+      t=t/5*gf; var du=u-cu, dv=v-cw, e;
       if(sh==="round") e=cell*sq(t/PI)-sq(du*du+dv*dv);
       else if(sh==="square") e=cell*sq(t)/2-Math.max(Math.abs(du),Math.abs(dv));
       else e=cell*t/2-Math.abs(dv);
