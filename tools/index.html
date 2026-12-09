@@ -490,6 +490,7 @@ if(window.claude&&claude.use){
     };
     S.dl={save:function(r){return many([r])},many:many};
   }
+  window.__jjDl=S.dl;
   saves.forEach(function(b){b.hidden=false});
 }
 })();
@@ -662,7 +663,7 @@ var saveBtn=$("dxsave");
 function anchorSave(r){return new Promise(function(res){var a=document.createElement("a");a.href=URL.createObjectURL(r.data);a.download=r.filename;document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);res({status:"saved"})})}
 if(window.claude&&claude.use){
   claude.use("downloads").then(function(d){dl=d;saveBtn.hidden=!d}).catch(function(){saveBtn.hidden=true});
-}else{dl={save:anchorSave};saveBtn.hidden=false}
+}else{dl=window.__jjDl||{save:anchorSave};saveBtn.hidden=false}
 saveBtn.addEventListener("click",function(){
   if(!dl||!L.length)return;
   saveBtn.textContent="Rendering…";
