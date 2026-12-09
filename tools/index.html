@@ -96,6 +96,13 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
 .back:hover,.back:focus-visible{opacity:1;color:var(--ink);text-decoration:underline}
 @media (display-mode:standalone){.back{display:none}}
 .back.hide{display:none}
+.inst{display:none;align-items:center;gap:14px;margin:34px 0 0;padding:14px;border:2px solid var(--edge);border-radius:14px;background:var(--panel);box-shadow:4px 4px 0 var(--shadow);position:relative}
+.inst.on{display:flex}
+.inst img{width:56px;height:56px;border-radius:13px;border:2px solid var(--edge);flex:none;display:block}
+.inst b{display:block;font-size:15px}
+.inst span{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.inst button{margin-left:auto;align-self:flex-start;background:transparent;border:0;color:var(--mute);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
+.inst button:focus-visible{outline:3px solid #ed3093;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -139,6 +146,11 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
   </div>
 </div>
 </section>
+<aside class="inst" id="inst" aria-label="Install DOT">
+  <img src="icon-192.png" alt="">
+  <div><b>Add DOT to your Home Screen</b><span id="insttxt"></span></div>
+  <button type="button" id="instx" aria-label="Dismiss">&times;</button>
+</aside>
 </main>
 
 <script>
@@ -688,6 +700,18 @@ saveBtn.addEventListener("click",function(){
 </script>
 <script>
 if(window.navigator.standalone){var bk=document.querySelector(".back");if(bk)bk.className+=" hide"}
+(function(){
+  var box=document.getElementById("inst"),txt=document.getElementById("insttxt");
+  var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var and=/Android/.test(navigator.userAgent);
+  var app=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode:standalone)").matches);
+  var off=false;try{off=localStorage.getItem("dotHintOff")==="1"}catch(e){}
+  if((ios||and)&&!app&&!off){
+    txt.textContent=ios?"In Safari, tap the Share button, then Add to Home Screen.":"Open the browser menu, then tap Install app.";
+    box.className+=" on";
+  }
+  document.getElementById("instx").addEventListener("click",function(){box.className="inst";try{localStorage.setItem("dotHintOff","1")}catch(e){}});
+})();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 </script>
 </body>
