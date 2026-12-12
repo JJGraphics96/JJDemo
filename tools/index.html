@@ -183,7 +183,7 @@ INKS.forEach(function(ink,i){
   var hf=el("div","hf"), sel=el("select"); sel.id="sh"+i;
   [["round","Round"],["square","Square"],["line","Line"]].forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];sel.append(op)});
   var cr=rng("cr"+i,3,40), cv=el("output"), r1=el("div","rr"); r1.append(cr,cv);
-  var ar=rng("ar"+i,0,89), an=el("input"), r2=el("div","rr"); an.type="number";an.min=0;an.max=89;an.setAttribute("aria-label",ink.n+" angle in degrees"); r2.append(ar,an);
+  var ar=rng("ar"+i,0,90), an=el("input"), r2=el("div","rr"); an.type="number";an.min=0;an.max=90;an.setAttribute("aria-label",ink.n+" angle in degrees"); r2.append(ar,an);
   var gr=rng("gn"+i,-60,100), gv=el("output"), r3=el("div","rr"); r3.append(gr,gv);
   hf.append(fld("Dot shape","sh"+i,sel),fld("Dot spacing","cr"+i,r1),fld("Dot size","gn"+i,r3),fld("Angle","ar"+i,r2));
   var bs=el("div","btns"), rs=el("button","btn ghost","Reset angle"), cp=el("button","btn ghost","Copy style to all");
@@ -201,7 +201,7 @@ INKS.forEach(function(ink,i){
   sel.addEventListener("change",function(){p.shape=sel.value;queue(i)});
   gr.addEventListener("input",function(){p.gain=+gr.value;sync();queue(i)});
   cr.addEventListener("input",function(){p.cell=+cr.value;sync();queue(i)});
-  function setA(v){p.ang=Math.max(0,Math.min(89,Math.round(+v||0)));sync();queue(i)}
+  function setA(v){p.ang=Math.max(0,Math.min(90,Math.round(+v||0)));sync();queue(i)}
   ar.addEventListener("input",function(){setA(ar.value)});
   an.addEventListener("change",function(){setA(an.value)});
   rs.addEventListener("click",function(){setA(ink.a)});
@@ -256,22 +256,76 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   var PRESETS=[
     {n:"LCD",shape:"line",show:[1,1,1,1],inks:["#65faff","#ff9597","#fff26a","#064b2c"],p:[{cell:27,gain:27,ang:0},{cell:12,gain:33,ang:0},{cell:18,gain:92,ang:0},{cell:11,gain:22,ang:0}]},
     {n:"Classic Vtg",show:[1,1,1,1],inks:["#bbedff","#de4c9f","#f7ea66","#044e2c"],p:[{mode:"tone"},{mode:"tone"},{mode:"tone"},{mode:"tone"}]},
-    {n:"INKY",shape:"round",show:[0,0,0,1],inks:null,all:{shape:"round",cell:10,gain:56},p:[{cell:10,gain:56,ang:15},{cell:10,gain:56,ang:75},{cell:10,gain:56,ang:0},{cell:10,gain:56,ang:45}]}
+    {n:"INKY",shape:"round",show:[0,0,0,1],inks:null,all:{shape:"round",cell:10,gain:56},p:[{cell:10,gain:56,ang:15},{cell:10,gain:56,ang:75},{cell:10,gain:56,ang:0},{cell:10,gain:56,ang:45}]},
+    {n:"digi",shape:"line",show:[1,1,1,1],inks:null,p:[{mode:"tone"},{mode:"tone"},{cell:12,gain:0,ang:90},{mode:"tone"}]},
+    {n:"Gogh",shape:"round",show:[1,1,1,0],inks:null,p:[{cell:13,gain:100,ang:15},{cell:13,gain:-28,ang:75},{cell:12,gain:-21,ang:0},null]}
   ];
-  var presetBtns=PRESETS.map(function(ps,pi){
-    var pb=el("button","btn ghost",ps.n);pb.style.marginLeft=pi===0?"auto":"0";
-    pb.addEventListener("click",function(){
-      ps.p.forEach(function(v,j){var q=P[j];if(!q.lock){q.mode=v.mode||"half";if(q.mode==="half"){q.shape=ps.shape;q.cell=v.cell;q.gain=v.gain;q.ang=v.ang}ui[j].sync()}setInk(j,ps.inks?ps.inks[j]:INKS[j].d);if(ps.show){show[j]=ps.show[j];cbs[j].checked=!!ps.show[j]}});
-      if(ps.all){sh2.value=ps.all.shape;cr2.value=ps.all.cell;cv2.textContent=ps.all.cell+" px";gn2.value=ps.all.gain;gv2.textContent=(ps.all.gain>0?"+":"")+ps.all.gain+"%"}
-      queue();
+  function applyPreset(ps){
+    ps.p.forEach(function(v,j){
+      if(!v)return;var q=P[j];
+      if(!q.lock){q.mode=v.mode||"half";if(v.cell!=null){q.shape=v.shape||ps.shape;q.cell=v.cell;q.gain=v.gain;q.ang=v.ang}ui[j].sync()}
+      setInk(j,ps.inks?ps.inks[j]:INKS[j].d);
     });
-    return pb;
-  });
-  presetBtns.forEach(function(x){x.style.marginLeft="0"});
-  var grp=el("div"),pg=el("div"),sg=el("div");
-  grp.style.cssText="display:flex;flex-wrap:wrap;gap:9px;margin-left:auto;justify-content:flex-end";
-  pg.style.cssText=sg.style.cssText="display:flex;flex-wrap:wrap;gap:9px";
-  pg.append.apply(pg,presetBtns);sg.append(b2,b);grp.append(pg,sg);
+    if(ps.show)ps.show.forEach(function(s,j){if(s!=null){show[j]=s;cbs[j].checked=!!s}});
+    if(ps.all){sh2.value=ps.all.shape;cr2.value=ps.all.cell;cv2.textContent=ps.all.cell+" px";gn2.value=ps.all.gain;gv2.textContent=(ps.all.gain>0?"+":"")+ps.all.gain+"%"}
+    queue();
+  }
+  /* Custom presets: saved on this device in the browser's storage */
+  var KEY="dotPresets",custom=[],MAXC=10;
+  try{var raw=JSON.parse(localStorage.getItem(KEY)||"[]");if(Array.isArray(raw))custom=raw.filter(function(c){return c&&typeof c.n==="string"&&Array.isArray(c.p)&&c.p.length===4&&Array.isArray(c.inks)&&Array.isArray(c.show)})}catch(e){custom=[]}
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(custom));return true}catch(e){return false}}
+  function snap(n){return{n:n,inks:INKS.map(function(k){return k.c}),show:show.slice(),all:{shape:sh2.value,cell:+cr2.value,gain:+gn2.value},p:P.map(function(q){return{mode:q.mode,shape:q.shape,cell:q.cell,gain:q.gain,ang:q.ang}})}}
+  var grp=el("div"),pg=el("div"),sg=el("div"),mp=el("div"),addB=el("button","btn ghost","+ Preset");
+  grp.style.cssText="display:flex;flex-direction:column;gap:9px;width:100%";
+  pg.style.cssText="display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-start";
+  sg.style.cssText="display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end";
+  mp.hidden=true;mp.setAttribute("role","group");mp.setAttribute("aria-label","Save a custom preset");
+  mp.style.cssText="display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--edge);border-radius:10px;background:var(--bg);text-transform:none;letter-spacing:0;font-weight:600";
+  var nameIn=el("input"),okB=el("button","btn ghost","Save"),noB=el("button","btn ghost","Cancel"),msgP=el("p","hint"),listD=el("div"),rowD=el("div");
+  nameIn.type="text";nameIn.maxLength=14;nameIn.placeholder="Preset name";nameIn.setAttribute("aria-label","Preset name");nameIn.setAttribute("enterkeyhint","done");nameIn.setAttribute("autocomplete","off");nameIn.spellcheck=false;
+  nameIn.style.cssText="flex:1;width:0;min-width:0;font-size:16px;font-weight:600;text-transform:none;letter-spacing:0;background:var(--panel);border:1.5px solid var(--edge);border-radius:8px;padding:6px 9px";
+  rowD.style.cssText="display:flex;gap:8px;align-items:center";rowD.append(nameIn,okB,noB);
+  msgP.style.margin="0";msgP.textContent="Saves your current inks, plate settings and which inks are checked.";
+  listD.style.cssText="display:flex;flex-direction:column;gap:6px";
+  mp.append(rowD,msgP,listD);
+  function drawList(){
+    listD.textContent="";
+    custom.forEach(function(c,i){
+      var r=el("div"),nm=el("span",null,c.n),del=el("button","btn ghost","Delete");
+      r.style.cssText="display:flex;align-items:center;gap:8px;justify-content:space-between";
+      del.setAttribute("aria-label","Delete preset "+c.n);
+      del.addEventListener("click",function(){custom.splice(i,1);persist();render();drawList();msgP.textContent="Deleted."});
+      r.append(nm,del);listD.append(r);
+    });
+  }
+  function render(){
+    pg.textContent="";
+    PRESETS.concat(custom).forEach(function(ps){
+      var pb=el("button","btn ghost",ps.n);pb.style.marginLeft="0";
+      pb.addEventListener("click",function(){applyPreset(ps)});
+      pg.append(pb);
+    });
+    addB.style.marginLeft="0";pg.append(addB);
+  }
+  function openP(open){mp.hidden=!open;addB.setAttribute("aria-expanded",String(open));if(open){nameIn.value="";msgP.textContent="Saves your current inks, plate settings and which inks are checked.";drawList();setTimeout(function(){nameIn.focus()},30)}}
+  addB.setAttribute("aria-expanded","false");
+  addB.addEventListener("click",function(){openP(mp.hidden)});
+  noB.addEventListener("click",function(){openP(false)});
+  function doSave(){
+    var n=nameIn.value.replace(/\s+/g," ").trim();
+    if(!n){msgP.textContent="Type a name first.";return}
+    var low=n.toLowerCase();
+    if(PRESETS.some(function(p){return p.n.toLowerCase()===low})){msgP.textContent="That name is used by a built-in preset. Try another.";return}
+    var at=-1;custom.forEach(function(c,i){if(c.n.toLowerCase()===low)at=i});
+    if(at<0&&custom.length>=MAXC){msgP.textContent="Limit is "+MAXC+" presets. Delete one first.";return}
+    var s=snap(n);if(at>=0)custom[at]=s;else custom.push(s);
+    var ok=persist();render();openP(false);
+    addB.textContent=ok?"Saved":"Saved (this visit)";setTimeout(function(){addB.textContent="+ Preset"},2200);
+  }
+  okB.addEventListener("click",doSave);
+  nameIn.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doSave()}});
+  render();
+  sg.append(b2,b);grp.append(pg,mp,sg);
   cap.append(el("span",null,"Combined color preview"),grp);view.append(cc,cap);
   var pc=el("div","pc");pc.append(el("h2",null,"Inks in preview"));
   pc.append(el("p","hint","Tap a swatch to pick a custom ink color."));
