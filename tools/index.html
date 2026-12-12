@@ -74,6 +74,8 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
 .hf{display:flex;flex-direction:column;gap:14px}
 .btns{display:flex;flex-wrap:wrap;gap:8px}
 .note{display:none;color:var(--mute);font-size:13px;margin:0;max-width:560px;border-left:4px solid #ffd800;padding-left:12px}
+.lockbtn{padding:6px 9px;display:inline-flex;align-items:center}
+.lockbtn[aria-pressed=true]{background:var(--accent);color:var(--onaccent)}
 [hidden]{display:none!important}
 .tabs{display:flex;gap:10px;margin:0 0 20px}
 .tab{background:var(--panel);color:var(--ink);border:2px solid var(--edge);border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--shadow)}
@@ -158,7 +160,8 @@ input[type=number],select{background:var(--bg);border:1.5px solid var(--edge);bo
 var INKS=[{n:"Cyan",c:"#00aeef",a:15},{n:"Magenta",c:"#ed3093",a:75},{n:"Yellow",c:"#ffd800",a:0},{n:"Black",c:"#000000",a:45}];
 INKS.forEach(function(k){k.d=k.c});
 var MAX=1800, S={w:0,h:0,cov:null,dl:null,raf:0}, dirty=[0,0,0,0];
-var P=INKS.map(function(k){return{mode:"half",shape:"round",cell:12,ang:k.a,gain:0}});
+var P=INKS.map(function(k){return{mode:"half",shape:"round",cell:12,ang:k.a,gain:0,lock:false}});
+var LK_ON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',LK_OFF='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.6"/></svg>';
 var $=function(i){return document.getElementById(i)};
 var plates=$("plates"), canv=[], saves=[], ui=[], chipEls=[], cards=[];
 
@@ -169,10 +172,11 @@ function rng(id,min,max){var r=el("input");r.type="range";r.id=id;r.min=min;r.ma
 INKS.forEach(function(ink,i){
   var p=P[i], f=el("figure","plate"), view=el("div","view"), c=el("canvas");
   c.width=4;c.height=4;canv.push(c);
-  var cap=el("figcaption","cap"), chip=el("span","chip"), b=el("button","btn ghost","Save");
+  var cap=el("figcaption","cap"), chip=el("span","chip"), b=el("button","btn ghost","Save"), lk=el("button","btn ghost lockbtn");
   chip.style.background=ink.c; chipEls.push(chip); b.hidden=true; saves.push(b);
   b.addEventListener("click",function(){save(i,b)});
-  cap.append(chip,el("span",null,ink.n),b); view.append(c,cap);
+  lk.style.marginLeft="auto"; b.style.marginLeft="0";
+  cap.append(chip,el("span",null,ink.n),lk,b); view.append(c,cap);
 
   var pc=el("div","pc"), seg=el("div","seg"), bt=el("button",null,"Smooth tone"), bh=el("button",null,"Halftone");
   bt.dataset.v="tone"; bh.dataset.v="half"; seg.append(bt,bh);
@@ -189,8 +193,10 @@ INKS.forEach(function(ink,i){
     [bt,bh].forEach(function(x){x.setAttribute("aria-pressed",x.dataset.v===p.mode)});
     hf.style.display=p.mode==="half"?"":"none";
     sel.value=p.shape; cr.value=p.cell; cv.textContent=p.cell+" px"; ar.value=p.ang; an.value=p.ang; gr.value=p.gain; gv.textContent=(p.gain>0?"+":"")+p.gain+"%";
+    lk.innerHTML=p.lock?LK_ON:LK_OFF; lk.setAttribute("aria-pressed",String(!!p.lock)); lk.setAttribute("aria-label",(p.lock?"Unlock ":"Lock ")+ink.n+" dot settings"); lk.title=p.lock?"Locked: main panel changes skip this plate":"Lock this plate\u2019s dot settings";
   }
   ui.push({sync:sync}); sync();
+  lk.addEventListener("click",function(){p.lock=!p.lock;sync()});
   [bt,bh].forEach(function(x){x.addEventListener("click",function(){p.mode=x.dataset.v;sync();queue(i)})});
   sel.addEventListener("change",function(){p.shape=sel.value;queue(i)});
   gr.addEventListener("input",function(){p.gain=+gr.value;sync();queue(i)});
@@ -199,7 +205,7 @@ INKS.forEach(function(ink,i){
   ar.addEventListener("input",function(){setA(ar.value)});
   an.addEventListener("change",function(){setA(an.value)});
   rs.addEventListener("click",function(){setA(ink.a)});
-  cp.addEventListener("click",function(){P.forEach(function(q,j){q.mode=p.mode;q.shape=p.shape;q.cell=p.cell;q.gain=p.gain;ui[j].sync()});queue()});
+  cp.addEventListener("click",function(){P.forEach(function(q,j){if(q.lock)return;q.mode=p.mode;q.shape=p.shape;q.cell=p.cell;q.gain=p.gain;ui[j].sync()});queue()});
 
   f.append(view,pc); plates.append(f); cards.push(f);
 });
@@ -217,7 +223,7 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
     });
   });
   var b2=el("button","btn ghost","Save each");
-  b2.hidden=true;saves.push(b2);b2.style.marginLeft="auto";b.style.marginLeft="0";cap.style.flexWrap="wrap";
+  b2.hidden=true;saves.push(b2);b2.style.marginLeft="0";b.style.marginLeft="0";cap.style.flexWrap="wrap";
   b2.addEventListener("click",function(){
     if(!S.dl||!G[3])return;
     if(S.dl.many){
@@ -246,7 +252,27 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
       });
     })();
   });
-  cap.append(el("span",null,"Combined color preview"),b2,b);view.append(cc,cap);
+  /* Presets: add more objects here later. Each sets all four inks and all four plates. */
+  var PRESETS=[
+    {n:"LCD",shape:"line",show:[1,1,1,1],inks:["#65faff","#ff9597","#fff26a","#064b2c"],p:[{cell:27,gain:27,ang:0},{cell:12,gain:33,ang:0},{cell:18,gain:92,ang:0},{cell:11,gain:22,ang:0}]},
+    {n:"Classic Vtg",show:[1,1,1,1],inks:["#bbedff","#de4c9f","#f7ea66","#044e2c"],p:[{mode:"tone"},{mode:"tone"},{mode:"tone"},{mode:"tone"}]},
+    {n:"INKY",shape:"round",show:[0,0,0,1],inks:null,all:{shape:"round",cell:10,gain:56},p:[{cell:10,gain:56,ang:15},{cell:10,gain:56,ang:75},{cell:10,gain:56,ang:0},{cell:10,gain:56,ang:45}]}
+  ];
+  var presetBtns=PRESETS.map(function(ps,pi){
+    var pb=el("button","btn ghost",ps.n);pb.style.marginLeft=pi===0?"auto":"0";
+    pb.addEventListener("click",function(){
+      ps.p.forEach(function(v,j){var q=P[j];if(!q.lock){q.mode=v.mode||"half";if(q.mode==="half"){q.shape=ps.shape;q.cell=v.cell;q.gain=v.gain;q.ang=v.ang}ui[j].sync()}setInk(j,ps.inks?ps.inks[j]:INKS[j].d);if(ps.show){show[j]=ps.show[j];cbs[j].checked=!!ps.show[j]}});
+      if(ps.all){sh2.value=ps.all.shape;cr2.value=ps.all.cell;cv2.textContent=ps.all.cell+" px";gn2.value=ps.all.gain;gv2.textContent=(ps.all.gain>0?"+":"")+ps.all.gain+"%"}
+      queue();
+    });
+    return pb;
+  });
+  presetBtns.forEach(function(x){x.style.marginLeft="0"});
+  var grp=el("div"),pg=el("div"),sg=el("div");
+  grp.style.cssText="display:flex;flex-wrap:wrap;gap:9px;margin-left:auto;justify-content:flex-end";
+  pg.style.cssText=sg.style.cssText="display:flex;flex-wrap:wrap;gap:9px";
+  pg.append.apply(pg,presetBtns);sg.append(b2,b);grp.append(pg,sg);
+  cap.append(el("span",null,"Combined color preview"),grp);view.append(cc,cap);
   var pc=el("div","pc");pc.append(el("h2",null,"Inks in preview"));
   pc.append(el("p","hint","Tap a swatch to pick a custom ink color."));
   var inkUI=[],panels=[],swatches=[],rcf=0;
@@ -318,14 +344,14 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   sh2.id="allsh";
   [["round","Round"],["square","Square"],["line","Line"]].forEach(function(o){var op=el("option",null,o[1]);op.value=o[0];sh2.append(op)});
   cr2.value=12;cv2.textContent="12 px";rr.append(cr2,cv2);gn2.value=0;gv2.textContent="0%";r4.append(gn2,gv2);
-  function applyAll(){cv2.textContent=cr2.value+" px";gv2.textContent=(gn2.value>0?"+":"")+gn2.value+"%";P.forEach(function(q,j){q.mode="half";q.shape=sh2.value;q.cell=+cr2.value;q.gain=+gn2.value;ui[j].sync()});queue()}
+  function applyAll(){cv2.textContent=cr2.value+" px";gv2.textContent=(gn2.value>0?"+":"")+gn2.value+"%";P.forEach(function(q,j){if(q.lock)return;q.mode="half";q.shape=sh2.value;q.cell=+cr2.value;q.gain=+gn2.value;ui[j].sync()});queue()}
   sh2.addEventListener("change",applyAll);cr2.addEventListener("input",applyAll);gn2.addEventListener("input",applyAll);
   all.append(el("h2",null,"Dots for all plates"),fld("Dot shape","allsh",sh2),fld("Dot spacing","allcr",rr),fld("Dot size","allgn",r4));
   pc.insertBefore(all,pc.firstChild);
   var rb=el("button","btn ghost","Reset all settings");
   rb.style.alignSelf="flex-start";
   rb.addEventListener("click",function(){
-    P.forEach(function(q,j){q.mode="half";q.shape="round";q.cell=12;q.gain=0;q.ang=INKS[j].a;ui[j].sync()});
+    P.forEach(function(q,j){q.mode="half";q.shape="round";q.cell=12;q.gain=0;q.lock=false;q.ang=INKS[j].a;ui[j].sync()});
     sh2.value="round";cr2.value=12;cv2.textContent="12 px";gn2.value=0;gv2.textContent="0%";
     cbs.forEach(function(c,j){c.checked=true;show[j]=1});
     INKS.forEach(function(k,j){setInk(j,k.d)});
@@ -539,7 +565,7 @@ $("tb1").addEventListener("click",function(){showTab(1)});
 $("tb2").addEventListener("click",function(){showTab(2)});
 
 /* state */
-var MODES=[["screen","Screen"],["multiply","Multiply"],["overlay","Overlay"],["soft-light","Soft light"],["hard-light","Hard light"],["lighten","Lighten"],["darken","Darken"],["difference","Negative"],["exclusion","Light Negative"],["color-dodge","Color dodge"],["source-over","Normal"]];
+var MODES=[["screen","Screen"],["multiply","Multiply"],["overlay","Overlay"],["soft-light","Soft light"],["hard-light","Hard light"],["lighten","Lighten"],["darken","Darken"],["difference","Negative"],["exclusion","Less Negative"],["color-dodge","Color dodge"],["source-over","Normal"]];
 var MAXL=3,SRC=1800,L=[],sel=0,bg="#000000",dl=null,raf=0,stage=$("stage");
 
 function makeLayer(img,iw,ih,idx){
