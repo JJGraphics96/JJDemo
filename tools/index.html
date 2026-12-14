@@ -254,11 +254,13 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   });
   /* Presets: add more objects here later. Each sets all four inks and all four plates. */
   var PRESETS=[
-    {n:"LCD",shape:"line",show:[1,1,1,1],inks:["#65faff","#ff9597","#fff26a","#064b2c"],p:[{cell:27,gain:27,ang:0},{cell:12,gain:33,ang:0},{cell:18,gain:92,ang:0},{cell:11,gain:22,ang:0}]},
-    {n:"Classic Vtg",show:[1,1,1,1],inks:["#bbedff","#de4c9f","#f7ea66","#044e2c"],p:[{mode:"tone"},{mode:"tone"},{mode:"tone"},{mode:"tone"}]},
-    {n:"INKY",shape:"round",show:[0,0,0,1],inks:null,all:{shape:"round",cell:10,gain:56},p:[{cell:10,gain:56,ang:15},{cell:10,gain:56,ang:75},{cell:10,gain:56,ang:0},{cell:10,gain:56,ang:45}]},
-    {n:"digi",shape:"line",show:[1,1,1,1],inks:null,p:[{mode:"tone"},{mode:"tone"},{cell:12,gain:0,ang:90},{mode:"tone"}]},
-    {n:"Gogh",shape:"round",show:[1,1,1,0],inks:null,p:[{cell:13,gain:100,ang:15},{cell:13,gain:-28,ang:75},{cell:12,gain:-21,ang:0},null]}
+    {n:"LCD",e:"📺",shape:"line",show:[1,1,1,1],inks:["#65faff","#ff9597","#fff26a","#064b2c"],p:[{cell:27,gain:27,ang:0},{cell:12,gain:33,ang:0},{cell:18,gain:92,ang:0},{cell:11,gain:22,ang:0}]},
+    {n:"Classic Vtg",e:"📼",show:[1,1,1,1],inks:["#bbedff","#de4c9f","#f7ea66","#044e2c"],p:[{mode:"tone"},{mode:"tone"},{mode:"tone"},{mode:"tone"}]},
+    {n:"INKY",e:"🦑",shape:"round",show:[0,0,0,1],inks:null,all:{shape:"round",cell:17,gain:56},p:[{cell:17,gain:56,ang:15},{cell:17,gain:56,ang:75},{cell:17,gain:56,ang:0},{cell:17,gain:56,ang:45}]},
+    {n:"digi",e:"👾",shape:"line",show:[1,1,1,1],inks:null,p:[{mode:"tone"},{mode:"tone"},{cell:12,gain:0,ang:90},{mode:"tone"}]},
+    {n:"Gogh",e:"🌻",shape:"round",show:[1,1,1,0],inks:null,p:[{cell:13,gain:100,ang:15},{cell:13,gain:-28,ang:75},{cell:12,gain:-21,ang:0},null]},
+    {n:"Pow",e:"💥",shape:"round",show:[1,1,1,1],inks:null,all:{shape:"round",cell:16,gain:2},p:[{cell:16,gain:2,ang:15},{cell:16,gain:2,ang:75},{cell:16,gain:2,ang:0},{cell:16,gain:2,ang:45}]},
+    {n:"Letter",e:"💌",shape:"round",show:[1,1,1,1],inks:null,p:[{cell:11,gain:100,ang:15},{shape:"square",cell:32,gain:65,ang:75},{cell:15,gain:78,ang:0},{cell:15,gain:78,ang:45}]}
   ];
   function applyPreset(ps){
     ps.p.forEach(function(v,j){
@@ -301,7 +303,7 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
   function render(){
     pg.textContent="";
     PRESETS.concat(custom).forEach(function(ps){
-      var pb=el("button","btn ghost",ps.n);pb.style.marginLeft="0";
+      var pb=el("button","btn ghost",ps.e||ps.n);pb.style.marginLeft="0";pb.setAttribute("aria-label",ps.n);pb.title=ps.n;
       pb.addEventListener("click",function(){applyPreset(ps)});
       pg.append(pb);
     });
@@ -315,7 +317,7 @@ var G=[],show=[1,1,1,1],cbs=[],cc=el("canvas"),tint={on:false,mode:"white"};
     var n=nameIn.value.replace(/\s+/g," ").trim();
     if(!n){msgP.textContent="Type a name first.";return}
     var low=n.toLowerCase();
-    if(PRESETS.some(function(p){return p.n.toLowerCase()===low})){msgP.textContent="That name is used by a built-in preset. Try another.";return}
+    if(PRESETS.some(function(p){return p.n.toLowerCase()===low||p.e===n})){msgP.textContent="That name is used by a built-in preset. Try another.";return}
     var at=-1;custom.forEach(function(c,i){if(c.n.toLowerCase()===low)at=i});
     if(at<0&&custom.length>=MAXC){msgP.textContent="Limit is "+MAXC+" presets. Delete one first.";return}
     var s=snap(n);if(at>=0)custom[at]=s;else custom.push(s);
